@@ -28,7 +28,7 @@ class RecommendationAPIView(APIView):
 def dashboard_view(request):
     month = request.GET.get('month', 'all')
     data = AnalyticsService.get_dashboard_data(request.user, month=month)
-    recommendations = AnalyticsService.get_recommendations(request.user, month=month)
+    recommendations = AnalyticsService.get_recommendations(request.user, month=month, data=data)
     account_holder = request.user.name or request.user.email
     return render(request, 'dashboard.html', {
         'data': data,
