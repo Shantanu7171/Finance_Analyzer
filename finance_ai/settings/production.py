@@ -1,24 +1,34 @@
 from .base import *
 import environ
 import os
+import dj_database_url
 
 env = environ.Env()
 environ.Env.read_env(env_file=BASE_DIR / '.env')
 
-DEBUG = False
+DEBUG = env.bool('DEBUG', default=False)
 
-# Production allowed hosts (read from .env, comma-separated ideally)
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['your-production-domain.com'])
+# Production allowed hosts (allows .onrender.com by default)
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*', '.onrender.com', 'localhost', '127.0.0.1'])
 
-DATABASES = {
-    'default': env.db('DATABASE_URL')
-}
+# Database configuration using dj-database-url
+db_config = dj_database_url.config(
+    default=os.environ.get('DATABASE_URL'),
+    conn_max_age=600,
+    conn_health_checks=True
+)
 
-SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+if db_config:
+    DATABASES = {'default': db_config}
+else:
+    DATABASES = {'default': env.db('DATABASE_URL')}
+
+SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=False)
+SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=True)
+CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=True)
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# CORS and CSRF configurations for production
+# CSRF and CORS trusted origins for Render
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=['https://*.onrender.com'])
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
