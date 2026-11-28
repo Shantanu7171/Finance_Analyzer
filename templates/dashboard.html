@@ -3,139 +3,405 @@
 {% block title %}Dashboard | Finance AI{% endblock %}
 
 {% block content %}
-<div class="row align-items-center mb-5">
-    <div class="col-md-6">
+<!-- Top Header: Title, Month Filter, and Action Buttons -->
+<div class="row align-items-center mb-4 g-3">
+    <div class="col-lg-5">
         <h2 class="fw-bold mb-1">Financial Intelligence</h2>
-        <p class="text-muted">Real-time overview of your wealth and habits.</p>
+        <p class="text-secondary small mb-0">
+            Overview for <span class="badge bg-primary bg-opacity-25 text-primary fw-semibold px-2 py-1">{{ selected_month_label }}</span>
+        </p>
     </div>
-    <div class="col-md-6 text-md-end">
-        <div class="btn-group shadow-sm">
-            <a href="{% url 'income-add' %}" class="btn btn-success btn-sm"><i class="bi bi-plus-lg me-1"></i> Income</a>
-            <a href="{% url 'expense-add' %}" class="btn btn-danger btn-sm"><i class="bi bi-dash-lg me-1"></i> Expense</a>
+    <div class="col-lg-7 text-lg-end">
+        <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-2">
+            <!-- Monthly Filter Dropdown -->
+            <form method="get" id="monthFilterForm" class="d-inline-flex align-items-center">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-dark text-secondary border-secondary">
+                        <i class="bi bi-calendar3"></i>
+                    </span>
+                    <select name="month" class="form-select form-select-sm bg-dark text-light border-secondary" 
+                            style="cursor: pointer; min-width: 150px;" 
+                            onchange="document.getElementById('monthFilterForm').submit()">
+                        <option value="all" {% if selected_month == 'all' %}selected{% endif %}>📅 All Time</option>
+                        {% for m in available_months %}
+                            <option value="{{ m.value }}" {% if selected_month == m.value %}selected{% endif %}>
+                                {{ m.full_label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+
+            <!-- Quick Add Buttons -->
+            <div class="btn-group shadow-sm">
+                <a href="{% url 'income-add' %}" class="btn btn-success btn-sm d-flex align-items-center gap-1">
+                    <i class="bi bi-plus-lg"></i> Income
+                </a>
+                <a href="{% url 'expense-add' %}" class="btn btn-danger btn-sm d-flex align-items-center gap-1">
+                    <i class="bi bi-dash-lg"></i> Expense
+                </a>
+            </div>
         </div>
     </div>
 </div>
 
-<div class="row g-4 mb-5">
-    <!-- Total Income Card -->
-    <div class="col-md-3">
-        <div class="card h-100 p-3">
-            <div class="card-body">
+<!-- Summary Cards (Total Income, Total Expenses, Net Savings, Savings Rate) -->
+<div class="row g-4 mb-4">
+    <!-- 1. TOTAL INCOME -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-success border-opacity-25" style="background: rgba(16, 185, 129, 0.05);">
+            <div class="card-body p-2">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="p-2 bg-success bg-opacity-10 rounded-3 text-success">
                         <i class="bi bi-graph-up-arrow fs-4"></i>
                     </div>
-                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill small">+12%</span>
+                    <span class="badge bg-success bg-opacity-25 text-success rounded-pill small px-2 py-1">Income</span>
                 </div>
-                <h6 class="text-muted small fw-semibold uppercase tracking-wider mb-1">TOTAL INCOME</h6>
-                <h2 class="fw-bold mb-0">₹{{ data.total_income }}</h2>
+                <h6 class="text-secondary small fw-semibold text-uppercase tracking-wider mb-1">TOTAL INCOME</h6>
+                <h2 class="fw-bold text-success mb-0">₹{{ data.total_income|floatformat:2 }}</h2>
+                <div class="text-secondary small mt-1">All credits & deposits</div>
             </div>
         </div>
     </div>
-    <!-- Total Expenses Card -->
-    <div class="col-md-3">
-        <div class="card h-100 p-3">
-            <div class="card-body">
+
+    <!-- 2. TOTAL EXPENSES -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-danger border-opacity-25" style="background: rgba(239, 68, 68, 0.05);">
+            <div class="card-body p-2">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="p-2 bg-danger bg-opacity-10 rounded-3 text-danger">
                         <i class="bi bi-graph-down-arrow fs-4"></i>
                     </div>
-                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill small">-5%</span>
+                    <span class="badge bg-danger bg-opacity-25 text-danger rounded-pill small px-2 py-1">Debits</span>
                 </div>
-                <h6 class="text-muted small fw-semibold tracking-wider mb-1">TOTAL EXPENSES</h6>
-                <h2 class="fw-bold mb-0 text-danger-emphasis">₹{{ data.total_expenses }}</h2>
+                <h6 class="text-secondary small fw-semibold text-uppercase tracking-wider mb-1">TOTAL EXPENSES</h6>
+                <h2 class="fw-bold text-danger mb-0">₹{{ data.total_expenses|floatformat:2 }}</h2>
+                <div class="text-secondary small mt-1">All debits & withdrawals</div>
             </div>
         </div>
     </div>
-    <!-- Net Savings Card -->
-    <div class="col-md-3">
-        <div class="card h-100 p-3" style="background: rgba(99, 102, 241, 0.1);">
-            <div class="card-body">
+
+    <!-- 3. NET SAVINGS (Income - Expense) -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-primary border-opacity-25" style="background: rgba(99, 102, 241, 0.08);">
+            <div class="card-body p-2">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="p-2 bg-primary bg-opacity-20 rounded-3 text-primary">
                         <i class="bi bi-wallet2 fs-4"></i>
                     </div>
+                    {% if data.savings >= 0 %}
+                    <span class="badge bg-success bg-opacity-25 text-success rounded-pill small px-2 py-1">+ Surplus</span>
+                    {% else %}
+                    <span class="badge bg-danger bg-opacity-25 text-danger rounded-pill small px-2 py-1">Deficit</span>
+                    {% endif %}
                 </div>
-                <h6 class="text-muted small fw-semibold tracking-wider mb-1 text-primary">NET SAVINGS</h6>
-                <h2 class="fw-bold mb-0 text-primary-emphasis">₹{{ data.savings }}</h2>
+                <h6 class="text-secondary small fw-semibold text-uppercase tracking-wider mb-1 text-primary">NET SAVINGS</h6>
+                <h2 class="fw-bold {% if data.savings >= 0 %}text-primary-emphasis{% else %}text-danger{% endif %} mb-0">
+                    ₹{{ data.savings|floatformat:2 }}
+                </h2>
+                <div class="text-secondary small mt-1">Income minus Expenses</div>
             </div>
         </div>
     </div>
-    <!-- Savings Rate Card -->
-    <div class="col-md-3">
-        <div class="card h-100 p-3">
-            <div class="card-body text-center">
-                <div class="position-relative d-inline-block">
-                    <div class="progress rounded-circle" style="width: 80px; height: 80px; background: none; border: 6px solid #334155;">
-                        <div class="progress-bar rounded-circle" role="progressbar" style="width: {{ data.savings_rate }}%; background: #a855f7;"></div>
+
+    <!-- 4. SAVINGS RATE -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-secondary border-opacity-25">
+            <div class="card-body p-2 d-flex flex-column justify-content-between">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="p-2 bg-info bg-opacity-10 rounded-3 text-info">
+                        <i class="bi bi-pie-chart-fill fs-4"></i>
                     </div>
-                    <div class="position-absolute top-50 start-50 translate-middle fw-bold small">
-                        {{ data.savings_rate }}%
+                    <span class="badge bg-info bg-opacity-25 text-info rounded-pill small px-2 py-1">Rate</span>
+                </div>
+                <div>
+                    <h6 class="text-secondary small fw-semibold text-uppercase tracking-wider mb-1">SAVINGS RATE</h6>
+                    <h2 class="fw-bold text-white mb-2">{{ data.savings_rate|floatformat:2 }}%</h2>
+                    <div class="progress" style="height: 6px; background: rgba(255,255,255,0.1);">
+                        <div class="progress-bar bg-info" role="progressbar" style="width: {{ data.savings_rate }}%;"></div>
                     </div>
                 </div>
-                <h6 class="text-muted small fw-semibold tracking-wider mt-3 mb-0">SAVINGS RATE</h6>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-4">
+<!-- Charts & AI Insights Section -->
+<div class="row g-4 mb-4">
+    <!-- Expense Breakdown Chart -->
     <div class="col-lg-8">
-        <div class="card h-100 p-4">
-            <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center p-0 mb-4">
-                <h5 class="fw-bold mb-0">Expense Breakdown</h5>
-                <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" type="button">Monthly</button>
+        <div class="card h-100 p-4 border border-secondary border-opacity-25">
+            <div class="card-header bg-transparent border-0 d-flex flex-wrap justify-content-between align-items-center p-0 mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-0 text-white">Expense Breakdown</h5>
+                    <span class="text-secondary small">Distribution across spending categories</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chart Style">
+                        <button type="button" class="btn btn-outline-secondary active py-1 px-3 text-light" id="btnChartDoughnut" onclick="switchChartType('doughnut')">
+                            <i class="bi bi-pie-chart-fill me-1"></i> Doughnut
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary py-1 px-3 text-light" id="btnChartBar" onclick="switchChartType('bar')">
+                            <i class="bi bi-bar-chart-fill me-1"></i> Bar
+                        </button>
+                    </div>
+                    <span class="badge bg-dark border border-secondary text-secondary small px-2 py-1">{{ selected_month_label }}</span>
                 </div>
             </div>
-            <div class="card-body p-0" style="min-height: 400px;">
+            
+            <div class="card-body p-0 position-relative d-flex justify-content-center align-items-center" style="min-height: 280px; max-height: 320px;">
                 <canvas id="expenseChart"></canvas>
+            </div>
+
+            <!-- Dynamic Category Breakdown Badges / Legend -->
+            <div class="mt-3 pt-3 border-top border-secondary border-opacity-25">
+                <div class="d-flex flex-wrap gap-2 justify-content-start align-items-center" id="categoryPillsContainer">
+                </div>
             </div>
         </div>
     </div>
+
+    <!-- Financial Insights & Subscriptions Widget -->
     <div class="col-lg-4">
-        <div class="card h-100 p-4">
-            <h5 class="fw-bold mb-4">Financial Insights</h5>
-            <div class="overflow-auto" style="max-height: 400px;">
-                {% for recommendation in recommendations %}
-                <div class="p-3 mb-3 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-10 animate-fade-in">
-                    <div class="d-flex gap-3">
-                        <div class="text-primary"><i class="bi bi-lightbulb-fill fs-5"></i></div>
-                        <p class="small mb-0">{{ recommendation }}</p>
+        <div class="card h-100 p-4 border border-secondary border-opacity-25 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-lightbulb-fill text-warning me-2"></i>Financial Insights</h5>
+                    <span class="badge bg-warning bg-opacity-25 text-warning small">AI Advice</span>
+                </div>
+                <div class="overflow-auto mb-3" style="max-height: 220px;">
+                    {% for rec in recommendations %}
+                    <div class="p-3 mb-2 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-15 animate-fade-in">
+                        <div class="d-flex gap-2">
+                            <i class="bi bi-info-circle-fill text-primary mt-1"></i>
+                            <p class="small mb-0 text-light">{{ rec }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-secondary small">Upload bank statements to unlock smart spending advice.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Subscriptions Summary Callout -->
+            <div class="p-3 rounded-3 mt-2" style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.2);">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-secondary small fw-semibold text-uppercase"><i class="bi bi-arrow-repeat text-info me-1"></i> Subscriptions</span>
+                    <a href="{% url 'subscription-list' %}" class="small text-decoration-none text-info">View All &rarr;</a>
+                </div>
+                <div class="d-flex justify-content-between align-items-baseline">
+                    <span class="fs-4 fw-bold text-white">₹{{ data.total_monthly_subscription_cost|floatformat:2 }}</span>
+                    <span class="text-secondary small">{{ data.subscriptions|length }} detected recurring</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transactions Table (Full Name + Hover/Click Original Description) -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border border-secondary border-opacity-25 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi bi-receipt-cutoff text-primary me-2"></i>Transactions ({{ selected_month_label }})
+                    </h5>
+                    <p class="text-secondary small mb-0">Hover or click on any name to view the full original bank narration.</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'income-list' %}" class="btn btn-outline-success btn-sm">Income List</a>
+                    <a href="{% url 'expense-list' %}" class="btn btn-outline-primary btn-sm">Expense List</a>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-light">
+                    <thead>
+                        <tr class="text-secondary small text-uppercase border-secondary">
+                            <th class="ps-3 py-3">Date</th>
+                            <th class="py-3">Sender / Receiver (Name & Surname)</th>
+                            <th class="py-3">Type / Category</th>
+                            <th class="pe-3 py-3 text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in data.transactions %}
+                        <tr class="border-secondary border-opacity-25">
+                            <td class="ps-3 py-3 text-secondary small align-middle">{{ t.date }}</td>
+                            <td class="py-3 align-middle">
+                                <!-- Clean Name & Surname Directly on Page (No Popup) -->
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center {% if t.type == 'income' %}bg-success bg-opacity-15 text-success border border-success border-opacity-25{% else %}bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25{% endif %}" 
+                                         style="width: 38px; height: 38px; min-width: 38px; font-weight: 700; font-size: 0.9rem;">
+                                        {{ t.name|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-white fs-6 mb-0">{{ t.name }}</div>
+                                        <div class="small {% if t.type == 'income' %}text-success text-opacity-75{% else %}text-secondary{% endif %}" style="font-size: 0.76rem;">
+                                            {% if t.type == 'income' %}
+                                            <i class="bi bi-arrow-down-left me-1"></i>Credited from {{ t.name }}
+                                            {% else %}
+                                            <i class="bi bi-arrow-up-right me-1"></i>Paid to {{ t.name }}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-3 align-middle">
+                                {% if t.type == 'income' %}
+                                <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25 px-2.5 py-1">
+                                    <i class="bi bi-arrow-down-left me-1"></i>Income
+                                </span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-light px-2.5 py-1">
+                                    <i class="bi bi-tag-fill me-1 opacity-75"></i>{{ t.category }}
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="pe-3 py-3 text-end fw-bold align-middle {% if t.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                                {% if t.type == 'income' %}+₹{{ t.amount|floatformat:2 }}{% else %}-₹{{ t.amount|floatformat:2 }}{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-2 mb-2 d-block opacity-50"></i>
+                                No transactions found for {{ selected_month_label }}.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown Cards -->
+<div class="row g-4">
+    <div class="col-12">
+        <div class="card p-4 border border-secondary border-opacity-25">
+            <h5 class="fw-bold mb-3">Categories ({{ selected_month_label }})</h5>
+            <div class="row g-3">
+                {% for item in data.expense_breakdown %}
+                {% cycle "99, 102, 241" "168, 85, 247" "236, 72, 153" "239, 68, 68" "245, 158, 11" "16, 185, 129" "6, 182, 212" as rgb_val silent %}
+                <div class="col-sm-6 col-md-4 col-xl-3">
+                    <div class="p-3 rounded-4 border animate-fade-in" 
+                         style="background: rgba({{ rgb_val }}, 0.08); border-color: rgba({{ rgb_val }}, 0.25) !important;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small text-uppercase fw-bold" style="color: rgb({{ rgb_val }}); letter-spacing: 0.5px;">{{ item.category }}</span>
+                            <span style="color: rgb({{ rgb_val }}); opacity: 0.8;"><i class="bi bi-tag-fill"></i></span>
+                        </div>
+                        <h3 class="fw-bold mb-0 text-white">₹{{ item.total|floatformat:2 }}</h3>
                     </div>
                 </div>
                 {% empty %}
-                <p class="text-muted small">Record more data to unlock personalized AI insights.</p>
+                <div class="col-12 text-center py-4 text-secondary small">
+                    No category data available for this period.
+                </div>
                 {% endfor %}
             </div>
         </div>
     </div>
 </div>
 
+<!-- Monthly Budget Health & Overspending Tracker -->
 <div class="row g-4 mt-2">
-    <div class="col-lg-12">
-        <div class="card p-4">
-            <h5 class="fw-bold mb-4">Categories</h5>
-            <div class="row g-3">
-                {% for item in data.expense_breakdown %}
-                {% cycle "99, 102, 241" "168, 85, 247" "236, 72, 153" "239, 68, 68" "245, 158, 11" "16, 185, 129" "6, 182, 212" as rgb_val silent %}
-                <div class="col-md-3">
-                    <div class="p-3 rounded-4 border animate-fade-in" 
-                         style="background: rgba({{ rgb_val }}, 0.08); border-color: rgba({{ rgb_val }}, 0.2) !important; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default;"
-                         onmouseover="this.style.background='rgba({{ rgb_val }}, 0.15)'; this.style.transform='translateY(-5px)'; this.style.boxShadow='0 10px 20px rgba({{ rgb_val }}, 0.1)'"
-                         onmouseout="this.style.background='rgba({{ rgb_val }}, 0.08)'; this.style.transform='translateY(0)'; this.style.boxShadow='none'">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="small text-uppercase fw-bold" style="color: rgb({{ rgb_val }}); letter-spacing: 0.5px;">{{ item.category }}</span>
-                            <span style="color: rgb({{ rgb_val }}); opacity: 0.8;"><i class="bi bi-shield-check"></i></span>
-                        </div>
-                        <h3 class="fw-bold mb-0">₹{{ item.total }}</h3>
-                    </div>
+    <div class="col-12">
+        <div class="card p-4 border border-secondary border-opacity-25">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-1 text-white d-flex align-items-center gap-2">
+                        <i class="bi bi-wallet2 text-primary"></i> Monthly Budget & Spending Health ({{ selected_month_label }})
+                    </h5>
+                    <p class="text-secondary small mb-0">Track category limits, detect overspending in real-time, and protect your net savings.</p>
                 </div>
-                {% empty %}
-                <div class="col-12 text-center py-5 text-muted small">
-                    <div class="p-4 rounded-4 bg-light bg-opacity-5 border border-dashed">
-                        <i class="bi bi-inbox d-block fs-2 mb-2 opacity-50"></i> 
-                        No category data available yet. Start by adding some expenses!
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge {% if data.budget_analysis.has_overbudget %}bg-danger text-white{% elif data.budget_analysis.warning_count > 0 %}bg-warning text-dark{% else %}bg-success bg-opacity-25 text-success border border-success border-opacity-50{% endif %} rounded-pill px-3 py-1.5 small">
+                        {% if data.budget_analysis.has_overbudget %}
+                        {{ data.budget_analysis.over_count }} Over Budget
+                        {% elif data.budget_analysis.warning_count > 0 %}
+                        {{ data.budget_analysis.warning_count }} Near Limit
+                        {% else %}
+                        All Budgets Safe
+                        {% endif %}
+                    </span>
+                    <a href="{% url 'budget-list' %}" class="btn btn-outline-primary btn-sm px-3 rounded-pill fw-semibold">
+                        <i class="bi bi-sliders me-1"></i>Manage Budgets
+                    </a>
+                </div>
+            </div>
+
+            <!-- Over-Budget Alert Callout Banner -->
+            {% if data.budget_analysis.has_alerts %}
+            <div class="p-3 mb-4 rounded-4 border {% if data.budget_analysis.has_overbudget %}border-danger border-opacity-50 bg-danger bg-opacity-10{% else %}border-warning border-opacity-50 bg-warning bg-opacity-10{% endif %}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 {% if data.budget_analysis.has_overbudget %}bg-danger bg-opacity-25 text-danger{% else %}bg-warning bg-opacity-25 text-warning{% endif %} rounded-3 fs-3">
+                            <i class="bi {% if data.budget_analysis.has_overbudget %}bi-exclamation-triangle-fill{% else %}bi-exclamation-circle-fill{% endif %}"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge {% if data.budget_analysis.has_overbudget %}bg-danger text-white{% else %}bg-warning text-dark{% endif %} rounded-pill px-2.5 py-0.5 text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+                                    {% if data.budget_analysis.has_overbudget %}Over-Budget Warning{% else %}Budget Caution{% endif %}
+                                </span>
+                            </div>
+                            <h6 class="fw-bold {% if data.budget_analysis.has_overbudget %}text-danger{% else %}text-warning{% endif %} mb-1 mt-1">
+                                {{ data.budget_analysis.alert_message }}
+                            </h6>
+                            {% if data.budget_analysis.has_overbudget %}
+                            <p class="mb-0 small text-light">
+                                Total overspent amount: <strong class="text-danger">₹{{ data.budget_analysis.total_overspent|floatformat:2 }}</strong>. Adjust your limits or pause non-essential expenses.
+                            </p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <a href="{% url 'budget-list' %}" class="btn btn-sm {% if data.budget_analysis.has_overbudget %}btn-danger{% else %}btn-warning text-dark{% endif %} px-3 rounded-pill fw-semibold text-nowrap">
+                        Adjust Limits
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Category Budget Progress Bars Grid -->
+            <div class="row g-3">
+                {% for item in data.budget_analysis.items %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="p-3 rounded-3 border {% if item.is_over %}border-danger border-opacity-40 bg-danger bg-opacity-10{% elif item.is_warning %}border-warning border-opacity-40 bg-warning bg-opacity-10{% else %}border-secondary border-opacity-25{% endif %} h-100" style="background: rgba(255,255,255,0.02);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi {{ item.icon }} fs-5 {% if item.is_over %}text-danger{% elif item.is_warning %}text-warning{% else %}text-primary{% endif %}"></i>
+                                <span class="fw-bold text-white">{{ item.category_name }}</span>
+                            </div>
+                            <span class="badge {% if item.is_over %}bg-danger text-white{% elif item.is_warning %}bg-warning text-dark{% else %}bg-success bg-opacity-25 text-success border border-success border-opacity-50{% endif %} rounded-pill small px-2 py-1">
+                                {{ item.badge_text }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-baseline mb-1">
+                            <span class="text-secondary small">Spent: <strong class="text-white">₹{{ item.spent|floatformat:2 }}</strong></span>
+                            <span class="text-secondary small">Limit: ₹{{ item.limit|floatformat:2 }}</span>
+                        </div>
+
+                        <div class="progress" style="height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px;">
+                            <div class="progress-bar {% if item.is_over %}bg-danger progress-bar-striped progress-bar-animated{% elif item.is_warning %}bg-warning{% else %}bg-success{% endif %}" 
+                                 role="progressbar" 
+                                 style="width: {{ item.progress_pct }}%;" 
+                                 aria-valuenow="{{ item.progress_pct }}" 
+                                 aria-valuemin="0" 
+                                 aria-valuemax="100">
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-2 small text-secondary" style="font-size: 0.75rem;">
+                            <span>{{ item.percentage }}% used</span>
+                            {% if item.is_over %}
+                            <span class="text-danger fw-semibold"><i class="bi bi-arrow-up-circle me-1"></i>Over by ₹{{ item.over_amount|floatformat:2 }}</span>
+                            {% else %}
+                            <span class="text-success"><i class="bi bi-shield-check me-1"></i>₹{{ item.remaining|floatformat:2 }} left</span>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
                 {% endfor %}
@@ -148,65 +414,152 @@
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        const categories = [];
-        const totals = [];
-        
-        {% for item in data.expense_breakdown %}
-            categories.push("{{ item.category|title }}");
-            totals.push({{ item.total }});
-        {% endfor %}
+    let expenseChartInstance = null;
+    let currentChartType = 'doughnut';
 
+    const categories = [];
+    const totals = [];
+    const categoryColors = [
+        '#6366f1', '#a855f7', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#ef4444'
+    ];
+
+    {% for item in data.expense_breakdown %}
+        categories.push("{{ item.category|title }}");
+        totals.push(parseFloat("{{ item.total }}") || 0);
+    {% endfor %}
+
+    const totalExpense = totals.reduce((a, b) => a + b, 0);
+
+    function populateCategoryPills() {
+        const container = document.getElementById('categoryPillsContainer');
+        if (!container) return;
+        container.innerHTML = '';
+        if (categories.length === 0) {
+            container.innerHTML = '<span class="text-secondary small">No expenses recorded for this period.</span>';
+            return;
+        }
+        categories.forEach((cat, idx) => {
+            const amt = totals[idx];
+            const color = categoryColors[idx % categoryColors.length];
+            const pct = totalExpense > 0 ? ((amt / totalExpense) * 100).toFixed(1) : '0.0';
+            const pill = document.createElement('div');
+            pill.className = 'd-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-dark border border-secondary border-opacity-50 small';
+            pill.innerHTML = `
+                <span style="width: 10px; height: 10px; border-radius: 50%; background-color: ${color}; display: inline-block;"></span>
+                <span class="text-white fw-semibold">${cat}:</span>
+                <span class="text-light">₹${amt.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span class="badge bg-secondary bg-opacity-50 text-light rounded-pill">${pct}%</span>
+            `;
+            container.appendChild(pill);
+        });
+    }
+
+    function renderChart(type) {
+        currentChartType = type;
         const ctx = document.getElementById('expenseChart').getContext('2d');
-        
-        // Custom colors for premium look
-        const colors = [
-            '#6366f1', // Indigo
-            '#a855f7', // Purple
-            '#ec4899', // Pink
-            '#ef4444', // Red
-            '#f59e0b', // Amber
-            '#10b981', // Emerald
-            '#06b6d4'  // Cyan
-        ];
+        if (expenseChartInstance) {
+            expenseChartInstance.destroy();
+        }
 
-        new Chart(ctx, {
-            type: 'bar',
+        const isDoughnut = (type === 'doughnut');
+
+        const chartConfig = {
+            type: isDoughnut ? 'doughnut' : 'bar',
             data: {
-                labels: categories,
+                labels: categories.length ? categories : ['No Expenses'],
                 datasets: [{
-                    label: 'Amount Spend',
-                    data: totals,
-                    backgroundColor: colors,
-                    borderRadius: 8,
-                    barThickness: 30,
+                    label: 'Spent Amount',
+                    data: totals.length ? totals : [0],
+                    backgroundColor: categoryColors.slice(0, categories.length || 1),
+                    borderWidth: isDoughnut ? 2 : 0,
+                    borderColor: '#0f172a',
+                    borderRadius: isDoughnut ? 0 : 8,
+                    maxBarThickness: 34,
+                    minBarLength: 12,
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                indexAxis: isDoughnut ? 'x' : 'y',
                 plugins: {
-                    legend: { display: false },
+                    legend: {
+                        display: isDoughnut,
+                        position: 'right',
+                        labels: {
+                            color: '#cbd5e1',
+                            font: { family: 'Inter', size: 12 },
+                            padding: 16,
+                            boxWidth: 14,
+                            boxHeight: 14,
+                            usePointStyle: true,
+                            pointStyle: 'circle'
+                        }
+                    },
                     tooltip: {
                         backgroundColor: '#1e293b',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        borderWidth: 1,
                         padding: 12,
                         cornerRadius: 8,
-                        titleFont: { size: 14, weight: 'bold' }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: { color: '#94a3b8' }
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { color: '#94a3b8' }
+                        titleFont: { family: 'Inter', size: 13, weight: 'bold' },
+                        bodyFont: { family: 'Inter', size: 12 },
+                        callbacks: {
+                            label: function(context) {
+                                const val = Number(context.raw) || 0;
+                                const pct = totalExpense > 0 ? ((val / totalExpense) * 100).toFixed(1) : 0;
+                                return ` Spent: ₹${val.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})} (${pct}%)`;
+                            }
+                        }
                     }
                 }
             }
-        });
+        };
+
+        if (!isDoughnut) {
+            chartConfig.options.scales = {
+                x: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(255,255,255,0.06)' },
+                    ticks: {
+                        color: '#94a3b8',
+                        font: { family: 'Inter', size: 11 },
+                        callback: function(val) {
+                            return '₹' + Number(val).toLocaleString('en-IN');
+                        }
+                    }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: {
+                        color: '#f8fafc',
+                        font: { family: 'Inter', size: 12, weight: '500' }
+                    }
+                }
+            };
+        } else {
+            chartConfig.options.cutout = '68%';
+        }
+
+        expenseChartInstance = new Chart(ctx, chartConfig);
+    }
+
+    function switchChartType(type) {
+        const btnDoughnut = document.getElementById('btnChartDoughnut');
+        const btnBar = document.getElementById('btnChartBar');
+        if (btnDoughnut && btnBar) {
+            btnDoughnut.classList.toggle('active', type === 'doughnut');
+            btnBar.classList.toggle('active', type === 'bar');
+        }
+        renderChart(type);
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+        [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+
+        populateCategoryPills();
+        renderChart('doughnut');
     });
 </script>
 {% endblock %}

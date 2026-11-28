@@ -1,24 +1,24 @@
 {% extends 'base.html' %}
-{% block title %}Report Engine | Finance AI{% endblock %}
+{% block title %}Financial Reports | Finance AI{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-md-10 col-lg-8">
-        <div class="mb-5 text-center">
-            <h2 class="fw-bold mb-1 text-white">Financial Intelligence Exports</h2>
-            <p class="text-light-emphasis">High-fidelity reports for deep analysis and strategy.</p>
+        <div class="mb-4 text-center">
+            <h2 class="fw-bold mb-1 text-white">Financial Statement & Report Generator</h2>
+            <p class="text-secondary">Export comprehensive monthly reports with income, expenses, category breakdown and subscriptions.</p>
         </div>
 
-        <div class="card border-light border-opacity-25 shadow-lg animate-fade-in mb-5 overflow-hidden bg-dark text-white bg-opacity-25">
-            <div class="card-header bg-dark bg-opacity-50 border-light border-opacity-25 p-4">
-                <h5 class="mb-0 fw-bold d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-bar-graph text-primary"></i> Monthly Performance Review
+        <div class="card border border-secondary border-opacity-25 shadow-lg mb-5 overflow-hidden" style="background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(10px);">
+            <div class="card-header bg-dark bg-opacity-50 border-secondary border-opacity-25 p-4">
+                <h5 class="mb-0 fw-bold d-flex align-items-center gap-2 text-white">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i> Monthly Financial Performance Review
                 </h5>
             </div>
-            <div class="card-body p-5">
-                <form action="{% url 'monthly-report' %}" method="get" id="reportForm">
-                    <div class="row g-4 align-items-end mb-5">
+            <div class="card-body p-4 p-md-5">
+                <form action="{% url 'monthly-report' %}" method="get" id="reportForm" target="_blank">
+                    <div class="row g-4 align-items-end mb-4">
                         <div class="col-md-4">
-                            <label for="yearSelect" class="form-label small fw-bold text-light-emphasis text-uppercase">Year Index</label>
+                            <label for="yearSelect" class="form-label small fw-bold text-secondary text-uppercase">Year</label>
                             <select name="year" id="yearSelect" class="form-select form-select-lg rounded-3 bg-dark text-white border-secondary border-opacity-50">
                                 {% for y in years %}
                                 <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
@@ -26,7 +26,7 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label for="monthSelect" class="form-label small fw-bold text-light-emphasis text-uppercase">Monthly Cycle</label>
+                            <label for="monthSelect" class="form-label small fw-bold text-secondary text-uppercase">Month</label>
                             <select name="month" id="monthSelect" class="form-select form-select-lg rounded-3 bg-dark text-white border-secondary border-opacity-50">
                                 {% for m_val, m_name in months %}
                                 <option value="{{ m_val }}" {% if m_val == current_month %}selected{% endif %}>{{ m_name }}</option>
@@ -34,38 +34,38 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label for="formatSelect" class="form-label small fw-bold text-muted text-uppercase">Protocol</label>
-                            <select name="output_format" id="formatSelect" class="form-select form-select-lg rounded-3">
-                                <option value="json">Data Stream (JSON)</option>
-                                <option value="pdf">Professional Doc (PDF)</option>
+                            <label for="formatSelect" class="form-label small fw-bold text-secondary text-uppercase">Export Format</label>
+                            <select name="output_format" id="formatSelect" class="form-select form-select-lg rounded-3 bg-dark text-white border-secondary border-opacity-50">
+                                <option value="pdf" selected>Download PDF Report (.pdf)</option>
+                                <option value="json">Raw Data (.json)</option>
                             </select>
                         </div>
                     </div>
                     
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-primary btn-lg py-3 fw-bold">
-                            <i class="bi bi-cpu-fill me-2"></i> Compute & Export Report
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg py-3 fw-bold d-flex align-items-center justify-content-center gap-2 shadow">
+                            <i class="bi bi-download"></i> Generate & Download Report
                         </button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <div class="row g-4 opacity-75">
+        <div class="row g-4">
             <div class="col-md-6">
-                <div class="card bg-secondary bg-opacity-5 border-0 h-100 p-4">
-                    <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-code-slash text-primary"></i> Machine Metrics
+                <div class="card bg-dark bg-opacity-25 border border-secondary border-opacity-25 h-100 p-4">
+                    <h6 class="fw-bold mb-2 d-flex align-items-center gap-2 text-white">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger"></i> PDF Statement
                     </h6>
-                    <p class="small text-muted mb-0">Direct JSON access to nested telemetry across income streams and category-specific burn rates.</p>
+                    <p class="small text-secondary mb-0">High-resolution, printable PDF report complete with your total income, expense summary, top spending category, and active recurring subscriptions.</p>
                 </div>
             </div>
             <div class="col-md-6">
-                <div class="card bg-secondary bg-opacity-5 border-0 h-100 p-4">
-                    <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-file-pdf text-danger"></i> Human-Readable PDF
+                <div class="card bg-dark bg-opacity-25 border border-secondary border-opacity-25 h-100 p-4">
+                    <h6 class="fw-bold mb-2 d-flex align-items-center gap-2 text-white">
+                        <i class="bi bi-code-slash text-info"></i> JSON Telemetry
                     </h6>
-                    <p class="small text-muted mb-0">Branded, vector-optimized PDF artifacts suitable for archival or external financial review.</p>
+                    <p class="small text-secondary mb-0">Direct structured JSON API format containing nested telemetry, percentages, and metrics for programmatic use and backups.</p>
                 </div>
             </div>
         </div>

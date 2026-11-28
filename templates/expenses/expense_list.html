@@ -22,10 +22,18 @@
                 <tbody>
                     {% for exp in expenses %}
                     <tr>
-                        <td class="align-middle">{{ exp.date }}</td>
-                        <td class="align-middle">{{ exp.description|default:"-" }}</td>
+                        <td class="align-middle text-secondary small">{{ exp.date }}</td>
+                        <td class="align-middle">
+                            <span class="text-white fw-medium" 
+                                  data-bs-toggle="tooltip" 
+                                  data-bs-placement="top" 
+                                  title="Original: {{ exp.raw_description|default:exp.description }}" 
+                                  style="cursor: help; border-bottom: 1px dotted rgba(255,255,255,0.4);">
+                                {{ exp.description|default:"-" }}
+                            </span>
+                        </td>
                         <td class="align-middle"><span class="badge bg-secondary">{{ exp.get_category_display }}</span></td>
-                        <td class="align-middle fw-bold">₹{{ exp.amount }}</td>
+                        <td class="align-middle fw-bold text-danger">₹{{ exp.amount|floatformat:2 }}</td>
                         <td class="text-end align-middle">
                             <a href="{% url 'expense-edit' exp.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
                             <a href="{% url 'expense-delete' exp.id %}" class="btn btn-sm btn-outline-danger">Delete</a>
@@ -41,4 +49,13 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+        [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    });
+</script>
 {% endblock %}

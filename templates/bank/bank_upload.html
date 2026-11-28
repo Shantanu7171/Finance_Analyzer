@@ -1,46 +1,84 @@
 {% extends 'base.html' %}
-{% block title %}Import Bank Statement - Finance Analyzer{% endblock %}
-{% block content %}
-<div class="row justify-content-center ">
-    <div class="col-md-8 col-lg-6 ">
-        <div class="card shadow-sm border-0 mt-4">
-            <div class="card-header bg-light border-0 pt-4 pb-0 text-center text-black">
-                <div class="mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-file-earmark-spreadsheet text-primary" viewBox="0 0 16 16">
-                        <path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z"/>
-                        <path d="M3 13h10v1H3zm0-2h10v1H3zm0-2h10v1H3zm0-2h10v1H3zm0-2h10v1H3z"/>
-                    </svg>
-                </div>
-                <h4 class="mb-0 text-black">Import Bank Statement</h4>
-                <p class="small mt-2 text-black">Upload your CSV file to automatically categorize expenses and income.</p>
-            </div>
-            <div class="card-body mt-3">
-                {% if messages %}
-                    {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
+{% block title %}Import Bank Statement - Finance AI{% endblock %}
 
-                <form method="post" enctype="multipart/form-data">
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9 col-lg-7">
+        <div class="card shadow-lg border-0 mt-3 p-2">
+            <div class="card-body p-4 text-center">
+                <div class="d-inline-flex p-3 rounded-circle mb-3" style="background: rgba(99, 102, 241, 0.15);">
+                    <i class="bi bi-file-earmark-lock2-fill text-primary" style="font-size: 2.5rem;"></i>
+                </div>
+                <h3 class="fw-bold mb-1">Import Bank Statement</h3>
+                <p class="text-secondary small">
+                    Upload statements from any bank in <b>PDF</b> (normal or password protected), <b>Excel (.xlsx, .xls)</b>, or <b>CSV</b> format.
+                </p>
+
+                <!-- Supported Bank Badges -->
+                <div class="d-flex flex-wrap justify-content-center gap-1 mb-4">
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>SBI</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>HDFC</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>ICICI</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>Axis</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>Kotak</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-bank me-1"></i>PNB / BoB</span>
+                    <span class="badge bg-dark border border-secondary text-light fw-normal py-1 px-2"><i class="bi bi-globe me-1"></i>All Banks</span>
+                </div>
+
+                <!-- Messages -->
+                <div id="alertContainer">
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show text-start" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+
+                <!-- Main Form -->
+                <form id="uploadForm" method="post" enctype="multipart/form-data" action="{% url 'bank-upload' %}">
                     {% csrf_token %}
-                    <div class="mb-4">
-                        <label for="bankFile" class="form-label fw-bold">Select CSV File</label>
-                        <input class="form-control" type="file" id="bankFile" name="file" accept=".csv" required>
-                        <div class="form-text mt-2">
-                            <small>Format required: Date, Description, Amount</small>
+
+                    <!-- Upload Dropzone / File Picker -->
+                    <div class="mb-4 text-start">
+                        <label class="form-label fw-semibold text-light">Select Bank Statement File</label>
+                        <div id="dropzone" class="border border-2 border-dashed rounded-3 p-4 text-center" 
+                             style="border-color: var(--glass-border) !important; background: rgba(255, 255, 255, 0.02); cursor: pointer; transition: all 0.3s ease;">
+                            <i class="bi bi-cloud-arrow-up-fill text-primary fs-1 mb-2 d-block"></i>
+                            <span class="fw-medium text-light" id="fileNameDisplay">Choose file or drag & drop here</span>
+                            <div class="text-secondary small mt-1">Supports PDF, XLSX, XLS, CSV (Max 25MB)</div>
+                            <input class="d-none" type="file" id="bankFile" name="file" accept=".pdf,.csv,.xlsx,.xls" required>
                         </div>
                     </div>
-                    
+
+                    <!-- Optional Password Field (accordion or directly visible) -->
+                    <div class="mb-4 text-start" id="passwordGroup">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="pdfPassword" class="form-label fw-semibold text-light mb-0">
+                                <i class="bi bi-key-fill text-warning me-1"></i> PDF Password <span class="text-secondary fw-normal">(Optional)</span>
+                            </label>
+                            <span class="badge bg-secondary-subtle text-light-emphasis small" style="font-size: 0.75rem;">Only if encrypted</span>
+                        </div>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="pdfPassword" name="password" 
+                                   placeholder="Enter password if your PDF is locked" autocomplete="off">
+                            <button class="btn btn-outline-secondary" type="button" id="toggleMainPassword" title="Show/Hide Password">
+                                <i class="bi bi-eye" id="toggleMainEye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text text-secondary small mt-1">
+                            Don't worry if you don't enter it now! If your PDF is password-protected, we will ask for it directly.
+                        </div>
+                    </div>
+
+                    <!-- Submit / Action Buttons -->
                     <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary d-flex align-items-center justify-content-center gap-2">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-upload" viewBox="0 0 16 16">
-                                <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
-                                <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/>
-                            </svg>
-                            Process Statement
+                        <button type="submit" id="submitBtn" class="btn btn-primary btn-lg d-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-lightning-charge-fill"></i>
+                            <span id="btnText">Process Statement</span>
+                            <div class="spinner-border spinner-border-sm text-light d-none" id="btnSpinner" role="status"></div>
                         </button>
                         <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Go to Dashboard</a>
                     </div>
@@ -48,10 +86,283 @@
             </div>
         </div>
 
-        <div class="mt-4 p-3 bg-light rounded shadow-sm">
-            <h6 class="fw-bold"><i class="bi bi-info-circle me-2"></i>How it works</h6>
-            <p class=" mb-0 text-black text-italic">Our AI engine will analyze each row. Positive amounts are recorded as Income, and negative amounts are automatically categorized into Food, Transport, Bills, etc., based on the description keywords.</p>
+        <!-- How It Works Section -->
+        <div class="card border-0 mt-4 p-3 shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold text-light mb-2"><i class="bi bi-shield-check text-success me-2"></i>Smart AI Extraction</h6>
+                <ul class="text-secondary small mb-0 ps-3">
+                    <li class="mb-1"><b>Auto Detection:</b> Automatically handles any bank format, multi-row metadata, and single or dual amount columns (Debit & Credit).</li>
+                    <li class="mb-1"><b>Password Protection:</b> Encrypted PDFs (such as your SBI, HDFC, ICICI, Axis statements) are safely decrypted directly in memory without storing your password.</li>
+                    <li><b>Auto Categorization:</b> Transactions are intelligently sorted into Food, Transport, Bills, Entertainment, and Shopping.</li>
+                </ul>
+            </div>
         </div>
     </div>
 </div>
+
+<!-- Password Required Modal -->
+<div class="modal fade" id="passwordModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border border-secondary shadow-lg" style="background-color: #1e293b; color: #f8fafc;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-white d-flex align-items-center gap-2" id="passwordModalLabel">
+                    <i class="bi bi-lock-fill text-warning"></i> Password Protected PDF
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-3 pb-2">
+                <p class="text-secondary small mb-3">
+                    Your bank statement PDF is encrypted. Please enter the password to unlock and process your transactions.
+                </p>
+
+                <div id="modalAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                <div class="mb-3">
+                    <label for="modalPasswordInput" class="form-label text-light fw-medium">Statement Password</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control" id="modalPasswordInput" placeholder="Enter bank PDF password" autofocus>
+                        <button class="btn btn-outline-secondary" type="button" id="toggleModalPassword">
+                            <i class="bi bi-eye" id="toggleModalEye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Helpful Password Cheatsheet for Indian & Global Banks -->
+                <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="fw-semibold text-warning small mb-2"><i class="bi bi-info-circle me-1"></i> Common Bank Password Formats:</div>
+                    <ul class="text-secondary small mb-0 ps-3">
+                        <li><b>SBI:</b> Last 5 digits of registered mobile + DOB (DDMM)</li>
+                        <li><b>HDFC:</b> Customer ID or PAN / DOB</li>
+                        <li><b>ICICI:</b> First 4 letters of name in lowercase + DOB (DDMM)</li>
+                        <li><b>Axis:</b> Customer ID or Name + DOB</li>
+                        <li><b>Salary / Others:</b> PAN in uppercase or DOB (DDMMYYYY)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary d-flex align-items-center gap-2" id="modalSubmitBtn">
+                    <i class="bi bi-unlock-fill"></i>
+                    <span id="modalBtnText">Unlock & Process</span>
+                    <div class="spinner-border spinner-border-sm text-light d-none" id="modalBtnSpinner" role="status"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const fileInput = document.getElementById('bankFile');
+    const dropzone = document.getElementById('dropzone');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const uploadForm = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btnText');
+    const btnSpinner = document.getElementById('btnSpinner');
+    const alertContainer = document.getElementById('alertContainer');
+    const mainPasswordInput = document.getElementById('pdfPassword');
+
+    // Password modal elements
+    const passwordModalEl = document.getElementById('passwordModal');
+    const passwordModal = new bootstrap.Modal(passwordModalEl);
+    const modalPasswordInput = document.getElementById('modalPasswordInput');
+    const modalSubmitBtn = document.getElementById('modalSubmitBtn');
+    const modalBtnText = document.getElementById('modalBtnText');
+    const modalBtnSpinner = document.getElementById('modalBtnSpinner');
+    const modalAlert = document.getElementById('modalAlert');
+
+    // Password toggle helpers
+    document.getElementById('toggleMainPassword').addEventListener('click', function () {
+        const type = mainPasswordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        mainPasswordInput.setAttribute('type', type);
+        document.getElementById('toggleMainEye').classList.toggle('bi-eye');
+        document.getElementById('toggleMainEye').classList.toggle('bi-eye-slash');
+    });
+
+    document.getElementById('toggleModalPassword').addEventListener('click', function () {
+        const type = modalPasswordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        modalPasswordInput.setAttribute('type', type);
+        document.getElementById('toggleModalEye').classList.toggle('bi-eye');
+        document.getElementById('toggleModalEye').classList.toggle('bi-eye-slash');
+    });
+
+    // Dropzone interaction
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+            const file = this.files[0];
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            fileNameDisplay.innerHTML = `<span class="text-success"><i class="bi bi-file-earmark-check-fill me-1"></i>${file.name}</span> <span class="text-secondary">(${sizeMB} MB)</span>`;
+            dropzone.style.borderColor = '#6366f1';
+        }
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = '#a855f7';
+            dropzone.style.background = 'rgba(168, 85, 247, 0.08)';
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = 'var(--glass-border)';
+            dropzone.style.background = 'rgba(255, 255, 255, 0.02)';
+        });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            fileInput.files = e.dataTransfer.files;
+            const file = e.dataTransfer.files[0];
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            fileNameDisplay.innerHTML = `<span class="text-success"><i class="bi bi-file-earmark-check-fill me-1"></i>${file.name}</span> <span class="text-secondary">(${sizeMB} MB)</span>`;
+        }
+    });
+
+    // Helper: Show Alert
+    function showAlert(type, message) {
+        alertContainer.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show text-start" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        `;
+    }
+
+    // Helper: Send Upload Request
+    function processUpload(file, password) {
+        setMainLoading(true);
+
+        const formData = new FormData();
+        formData.append('file', file);
+        if (password) {
+            formData.append('password', password);
+        }
+        formData.append('ajax', '1');
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        fetch("{% url 'bank-upload' %}", {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(async response => {
+            const data = await response.json().catch(() => ({}));
+            return { ok: response.ok, status: response.status, data };
+        })
+        .then(res => {
+            setMainLoading(false);
+            setModalLoading(false);
+
+            if (res.ok && res.data.status === 'success') {
+                passwordModal.hide();
+                showAlert('success', `
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-check-circle-fill text-success fs-4"></i>
+                        <div>
+                            <strong>${res.data.message}</strong>
+                            <div class="small text-secondary">Redirecting to Dashboard...</div>
+                        </div>
+                    </div>
+                `);
+                setTimeout(() => {
+                    window.location.href = res.data.redirect_url || "{% url 'dashboard' %}";
+                }, 1200);
+            } else if (res.data.needs_password) {
+                // PDF is password-protected!
+                modalAlert.textContent = res.data.error || 'Password is required to unlock this PDF statement.';
+                modalAlert.classList.remove('d-none');
+                modalPasswordInput.value = '';
+                passwordModal.show();
+                setTimeout(() => modalPasswordInput.focus(), 500);
+            } else {
+                // General error
+                passwordModal.hide();
+                showAlert('danger', res.data.error || 'An unexpected error occurred while processing the statement.');
+            }
+        })
+        .catch(err => {
+            setMainLoading(false);
+            setModalLoading(false);
+            showAlert('danger', 'Network error or server unavailable. Please try again.');
+        });
+    }
+
+    // Form Submit Handler
+    uploadForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        if (!fileInput.files || !fileInput.files[0]) {
+            showAlert('warning', 'Please select a bank statement file to upload.');
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const password = mainPasswordInput.value.trim();
+
+        processUpload(file, password);
+    });
+
+    // Modal Submit Handler (when password entered)
+    modalSubmitBtn.addEventListener('click', function () {
+        const password = modalPasswordInput.value.trim();
+        if (!password) {
+            modalAlert.textContent = 'Please enter the PDF password.';
+            modalAlert.classList.remove('d-none');
+            modalPasswordInput.focus();
+            return;
+        }
+
+        setModalLoading(true);
+        const file = fileInput.files[0];
+        // Sync back to main input as well
+        mainPasswordInput.value = password;
+
+        processUpload(file, password);
+    });
+
+    // Allow Enter key in modal password input
+    modalPasswordInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            modalSubmitBtn.click();
+        }
+    });
+
+    function setMainLoading(isLoading) {
+        if (isLoading) {
+            submitBtn.disabled = true;
+            btnText.textContent = 'Analyzing Statement...';
+            btnSpinner.classList.remove('d-none');
+        } else {
+            submitBtn.disabled = false;
+            btnText.textContent = 'Process Statement';
+            btnSpinner.classList.add('d-none');
+        }
+    }
+
+    function setModalLoading(isLoading) {
+        if (isLoading) {
+            modalSubmitBtn.disabled = true;
+            modalBtnText.textContent = 'Unlocking...';
+            modalBtnSpinner.classList.remove('d-none');
+        } else {
+            modalSubmitBtn.disabled = false;
+            modalBtnText.textContent = 'Unlock & Process';
+            modalBtnSpinner.classList.add('d-none');
+        }
+    }
+});
+</script>
 {% endblock %}

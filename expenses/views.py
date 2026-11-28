@@ -63,6 +63,7 @@ class ExpenseDeleteView(LoginRequiredMixin, DeleteView):
         return Expense.objects.filter(user=self.request.user)
 
 from .forms import BudgetForm
+from .services import BudgetService
 
 class BudgetListView(LoginRequiredMixin, ListView):
     model = Budget
@@ -71,6 +72,12 @@ class BudgetListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return Budget.objects.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        analysis = BudgetService.get_budget_analysis(self.request.user)
+        context['budget_analysis'] = analysis
+        return context
 
 class BudgetCreateView(LoginRequiredMixin, CreateView):
     model = Budget

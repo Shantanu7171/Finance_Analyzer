@@ -1,40 +1,186 @@
 {% extends 'base.html' %}
-{% block title %}Budgets - Finance Analyzer{% endblock %}
+{% block title %}Monthly Budgets - Finance AI{% endblock %}
+
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>Monthly Budgets</h2>
-    <a href="{% url 'budget-add' %}" class="btn btn-primary">Set New Budget</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-1 text-white d-flex align-items-center gap-2">
+            <i class="bi bi-wallet2 text-primary"></i> Monthly Budgets
+        </h2>
+        <p class="text-secondary small mb-0">Set category limits, monitor real-time utilization, and prevent overspending.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+        </a>
+        <a href="{% url 'budget-add' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i>Set New Budget
+        </a>
+    </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Category</th>
-                        <th>Monthly Limit</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for budget in budgets %}
-                    <tr>
-                        <td class="align-middle fw-bold">{{ budget.get_category_display }}</td>
-                        <td class="align-middle">₹{{ budget.monthly_limit }}</td>
-                        <td class="text-end align-middle">
-                            <a href="{% url 'budget-edit' budget.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                            <a href="{% url 'budget-delete' budget.id %}" class="btn btn-sm btn-outline-danger">Delete</a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="3" class="text-center py-4 text-muted">No budgets set. Click "Set New Budget" to create one!</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<!-- 4 Summary KPI Cards -->
+<div class="row g-3 mb-4">
+    <!-- 1. Total Budget -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-primary border-opacity-25" style="background: rgba(99, 102, 241, 0.08);">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold text-uppercase">Total Monthly Budget</span>
+                    <i class="bi bi-piggy-bank text-primary fs-4"></i>
+                </div>
+                <h3 class="fw-bold text-white mb-1">₹{{ budget_analysis.total_budget|floatformat:2 }}</h3>
+                <div class="small text-secondary">Allocated across {{ budget_analysis.items|length }} categories</div>
+            </div>
         </div>
+    </div>
+
+    <!-- 2. Total Spent -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border {% if budget_analysis.has_overbudget %}border-danger border-opacity-35{% else %}border-secondary border-opacity-25{% endif %}" style="background: rgba(255, 255, 255, 0.03);">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold text-uppercase">Total Spent</span>
+                    <i class="bi bi-credit-card-2-front {% if budget_analysis.has_overbudget %}text-danger{% else %}text-info{% endif %} fs-4"></i>
+                </div>
+                <h3 class="fw-bold {% if budget_analysis.has_overbudget %}text-danger{% else %}text-white{% endif %} mb-1">
+                    ₹{{ budget_analysis.total_spent|floatformat:2 }}
+                </h3>
+                <div class="small text-secondary">{{ budget_analysis.overall_percentage }}% of total budget used</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Remaining Safe-to-Spend -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border border-success border-opacity-25" style="background: rgba(16, 185, 129, 0.05);">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold text-uppercase">Remaining Safe-to-Spend</span>
+                    <i class="bi bi-shield-check text-success fs-4"></i>
+                </div>
+                <h3 class="fw-bold text-success mb-1">₹{{ budget_analysis.total_remaining|floatformat:2 }}</h3>
+                <div class="small text-secondary">Available balance for safe spending</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Budget Health Status -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 p-3 border {% if budget_analysis.has_overbudget %}border-danger border-opacity-50{% elif budget_analysis.warning_count > 0 %}border-warning border-opacity-50{% else %}border-success border-opacity-50{% endif %}" style="background: rgba(255, 255, 255, 0.03);">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold text-uppercase">Budget Health</span>
+                    <i class="bi {% if budget_analysis.has_overbudget %}bi-exclamation-triangle-fill text-danger{% elif budget_analysis.warning_count > 0 %}bi-exclamation-circle-fill text-warning{% else %}bi-check-circle-fill text-success{% endif %} fs-4"></i>
+                </div>
+                <h4 class="fw-bold mb-1 {% if budget_analysis.has_overbudget %}text-danger{% elif budget_analysis.warning_count > 0 %}text-warning{% else %}text-success{% endif %}">
+                    {% if budget_analysis.has_overbudget %}
+                    {{ budget_analysis.over_count }} Over Budget
+                    {% elif budget_analysis.warning_count > 0 %}
+                    {{ budget_analysis.warning_count }} Near Limit
+                    {% else %}
+                    100% On Track
+                    {% endif %}
+                </h4>
+                <div class="small text-secondary">{{ budget_analysis.safe_count }} categories within limits</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Over-Budget Alert Banner if user exceeded budget -->
+{% if budget_analysis.has_alerts %}
+<div class="p-4 mb-4 rounded-4 border {% if budget_analysis.has_overbudget %}border-danger border-opacity-50 bg-danger bg-opacity-10{% else %}border-warning border-opacity-50 bg-warning bg-opacity-10{% endif %}">
+    <div class="d-flex align-items-start gap-3">
+        <div class="p-2 {% if budget_analysis.has_overbudget %}bg-danger bg-opacity-25 text-danger{% else %}bg-warning bg-opacity-25 text-warning{% endif %} rounded-3 fs-3 mt-1">
+            <i class="bi {% if budget_analysis.has_overbudget %}bi-exclamation-triangle-fill{% else %}bi-exclamation-circle-fill{% endif %}"></i>
+        </div>
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge {% if budget_analysis.has_overbudget %}bg-danger text-white{% else %}bg-warning text-dark{% endif %} rounded-pill px-2.5 py-1 text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                    {% if budget_analysis.has_overbudget %}Over-Budget Warning{% else %}Budget Caution{% endif %}
+                </span>
+                <span class="text-secondary small">{{ budget_analysis.month_label }}</span>
+            </div>
+            <h5 class="fw-bold {% if budget_analysis.has_overbudget %}text-danger{% else %}text-warning{% endif %} mb-1">
+                {{ budget_analysis.alert_message }}
+            </h5>
+            {% if budget_analysis.has_overbudget %}
+            <p class="mb-0 text-light small">
+                Total overspent amount: <strong class="text-danger">₹{{ budget_analysis.total_overspent|floatformat:2 }}</strong>. It is strongly recommended to pause discretionary shopping or adjust your budget limits.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Category Budget Cards -->
+<div class="card p-4 border border-secondary border-opacity-25 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-white mb-0">Category Budgets Breakdown</h5>
+        <span class="badge bg-secondary bg-opacity-50 text-light px-3 py-1 rounded-pill small">{{ budget_analysis.month_label }}</span>
+    </div>
+
+    <div class="row g-3">
+        {% for item in budget_analysis.items %}
+        <div class="col-md-6 col-xl-4">
+            <div class="p-4 rounded-4 border {% if item.is_over %}border-danger border-opacity-50 bg-danger bg-opacity-10{% elif item.is_warning %}border-warning border-opacity-50 bg-warning bg-opacity-10{% else %}border-secondary border-opacity-25{% endif %} h-100" style="background: rgba(255,255,255,0.02);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="p-2 rounded-3 {% if item.is_over %}bg-danger bg-opacity-20 text-danger{% elif item.is_warning %}bg-warning bg-opacity-20 text-warning{% else %}bg-primary bg-opacity-20 text-primary{% endif %} fs-5">
+                            <i class="bi {{ item.icon }}"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold text-white mb-0">{{ item.category_name }}</h6>
+                            <span class="small text-secondary">Monthly Limit: ₹{{ item.limit|floatformat:2 }}</span>
+                        </div>
+                    </div>
+                    <span class="badge {% if item.is_over %}bg-danger text-white{% elif item.is_warning %}bg-warning text-dark{% else %}bg-success bg-opacity-25 text-success border border-success border-opacity-50{% endif %} rounded-pill px-2.5 py-1 small">
+                        {{ item.badge_text }}
+                    </span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="d-flex justify-content-between align-items-baseline mb-1 small">
+                    <span class="text-secondary">Spent: <strong class="text-white">₹{{ item.spent|floatformat:2 }}</strong></span>
+                    <span class="{% if item.is_over %}text-danger fw-bold{% elif item.is_warning %}text-warning{% else %}text-success{% endif %}">
+                        {{ item.percentage }}%
+                    </span>
+                </div>
+
+                <div class="progress mb-3" style="height: 10px; background: rgba(255,255,255,0.08); border-radius: 6px;">
+                    <div class="progress-bar {% if item.is_over %}bg-danger progress-bar-striped progress-bar-animated{% elif item.is_warning %}bg-warning{% else %}bg-success{% endif %}" 
+                         role="progressbar" 
+                         style="width: {{ item.progress_pct }}%;" 
+                         aria-valuenow="{{ item.progress_pct }}" 
+                         aria-valuemin="0" 
+                         aria-valuemax="100">
+                    </div>
+                </div>
+
+                <!-- Bottom Status Details -->
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-25 small">
+                    <div>
+                        {% if item.is_over %}
+                        <span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Over by ₹{{ item.over_amount|floatformat:2 }}</span>
+                        {% else %}
+                        <span class="text-success"><i class="bi bi-check-circle me-1"></i>₹{{ item.remaining|floatformat:2 }} Left</span>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'budget-edit' item.id %}" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.8rem;">Edit</a>
+                        <a href="{% url 'budget-delete' item.id %}" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.8rem;">Delete</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5 text-secondary">
+            <i class="bi bi-wallet2 fs-1 mb-2 d-block opacity-50"></i>
+            No budgets found. Click "Set New Budget" to create your first category limit.
+        </div>
+        {% endfor %}
     </div>
 </div>
 {% endblock %}
