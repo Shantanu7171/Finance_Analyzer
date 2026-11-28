@@ -152,9 +152,8 @@ class AnalyticsService:
         }
 
     @staticmethod
-    def get_recommendations(user, month=None, data=None):
-        if data is None:
-            data = AnalyticsService.get_dashboard_data(user, month=month)
+    def get_recommendations(user, month=None):
+        data = AnalyticsService.get_dashboard_data(user, month=month)
         total_income = data['total_income']
         savings = data['savings']
         savings_rate = data['savings_rate']

@@ -61,31 +61,9 @@ class BankStatementParser:
                 "error": "No valid transactions could be found in the statement. Please check that the file contains date and amount columns."
             }
 
-        # 3. Save transactions to database with high-performance batch operations
+        # 3. Save transactions to database with strict separation and name extraction
         incomes_created = 0
         expenses_created = 0
-
-        # Collect unique dates to batch fetch existing records in 2 queries (prevents N+1 network latency)
-        unique_dates = {txn['date'] for txn in transactions_data if txn.get('date')}
-
-        existing_incomes = list(Income.objects.filter(user=user, date__in=unique_dates))
-        existing_income_map = {
-            (inc.date, inc.amount, inc.source): inc for inc in existing_incomes
-        }
-
-        existing_expenses = list(Expense.objects.filter(user=user, date__in=unique_dates))
-        existing_expense_map = {
-            (exp.date, exp.amount, exp.description): exp for exp in existing_expenses
-        }
-
-        incomes_to_create = []
-        incomes_to_update = []
-        expenses_to_create = []
-        expenses_to_update = []
-
-        # Local tracking sets to avoid duplicate entries within the exact same statement file
-        seen_income_keys = set(existing_income_map.keys())
-        seen_expense_keys = set(existing_expense_map.keys())
 
         with transaction.atomic():
             for txn in transactions_data:
@@ -110,27 +88,25 @@ class BankStatementParser:
                     txn_type = 'expense'
 
                 if txn_type == 'income':
-                    key = (date_val, amt, clean_name[:255] or 'Bank Deposit')
-                    if key not in seen_income_keys:
-                        new_inc = Income(
+                    # Prevent duplicate re-insertion while keeping multi-month statements safe
+                    existing_income = Income.objects.filter(user=user, date=date_val, amount=amt, source=clean_name[:255]).first()
+                    if not existing_income:
+                        Income.objects.create(
                             user=user,
                             source=clean_name[:255] or 'Bank Deposit',
                             raw_source=raw_desc,
                             amount=amt,
                             date=date_val
                         )
-                        incomes_to_create.append(new_inc)
-                        seen_income_keys.add(key)
-                    else:
-                        existing = existing_income_map.get(key)
-                        if existing and raw_desc and not getattr(existing, 'raw_source', None):
-                            existing.raw_source = raw_desc
-                            incomes_to_update.append(existing)
+                        incomes_created += 1
+                    elif raw_desc and not existing_income.raw_source:
+                        existing_income.raw_source = raw_desc
+                        existing_income.save(update_fields=['raw_source'])
                 else:
-                    key = (date_val, amt, clean_name)
-                    if key not in seen_expense_keys:
+                    existing_exp = Expense.objects.filter(user=user, date=date_val, amount=amt, description=clean_name).first()
+                    if not existing_exp:
                         category = cls.categorize_expense(clean_name or raw_desc)
-                        new_exp = Expense(
+                        Expense.objects.create(
                             user=user,
                             category=category,
                             amount=amt,
@@ -138,27 +114,10 @@ class BankStatementParser:
                             description=clean_name,
                             raw_description=raw_desc
                         )
-                        expenses_to_create.append(new_exp)
-                        seen_expense_keys.add(key)
-                    else:
-                        existing = existing_expense_map.get(key)
-                        if existing and raw_desc and not getattr(existing, 'raw_description', None):
-                            existing.raw_description = raw_desc
-                            expenses_to_update.append(existing)
-
-            if incomes_to_create:
-                Income.objects.bulk_create(incomes_to_create)
-                incomes_created = len(incomes_to_create)
-
-            if expenses_to_create:
-                Expense.objects.bulk_create(expenses_to_create)
-                expenses_created = len(expenses_to_create)
-
-            if incomes_to_update:
-                Income.objects.bulk_update(incomes_to_update, ['raw_source'])
-
-            if expenses_to_update:
-                Expense.objects.bulk_update(expenses_to_update, ['raw_description'])
+                        expenses_created += 1
+                    elif raw_desc and not existing_exp.raw_description:
+                        existing_exp.raw_description = raw_desc
+                        existing_exp.save(update_fields=['raw_description'])
 
         return {
             "success": True,
