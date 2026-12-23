@@ -1,4 +1,3 @@
-from django.test import TestCase
 import datetime
 from decimal import Decimal
 from django.test import TestCase, Client
@@ -113,3 +112,25 @@ class SubscriptionDetectionTests(TestCase):
         api_res = self.client.get(reverse('api-subscriptions:subscriptions'))
         self.assertEqual(api_res.status_code, 200)
         self.assertEqual(len(api_res.data['subscriptions']), 1)
+
+    def test_known_keywords_match_whole_words_only(self):
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 9, 1), amount=Decimal('500.00'), category='shopping', description='Vivek Sharma')
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 9, 2), amount=Decimal('300.00'), category='shopping', description='Ravi Kumar')
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 9, 3), amount=Decimal('800.00'), category='shopping', description='Primer Paint Store')
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 9, 4), amount=Decimal('120.00'), category='food', description='Pineapple Juice')
+
+        res = SubscriptionService.detect_subscriptions(self.user)
+        self.assertEqual(res['subscriptions'], [])
+
+    def test_detect_subscriptions_respects_month_filter(self):
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 8, 1), amount=Decimal('649.00'), category='entertainment', description='Netflix')
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 9, 1), amount=Decimal('649.00'), category='entertainment', description='Netflix')
+        Expense.objects.create(user=self.user, date=datetime.date(2026, 8, 5), amount=Decimal('199.00'), category='entertainment', description='Spotify')
+
+        res_sep = SubscriptionService.detect_subscriptions(self.user, month='2026-09')
+        names_sep = [s['merchant_name'] for s in res_sep['subscriptions']]
+        self.assertEqual(names_sep, ['Netflix'])
+
+        res_aug = SubscriptionService.detect_subscriptions(self.user, month='2026-08')
+        names_aug = {s['merchant_name'] for s in res_aug['subscriptions']}
+        self.assertEqual(names_aug, {'Netflix', 'Spotify'})

@@ -15,11 +15,12 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
-from accounts.views import register_view
-from analytics.views import dashboard_view
-
+from django.urls import include, path
 from django.views.generic import RedirectView
+from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+
+from accounts.views import RateLimitedLoginView, register_view
+from analytics.views import dashboard_view
 
 urlpatterns = [
     path('', dashboard_view, name='dashboard'),
@@ -27,7 +28,11 @@ urlpatterns = [
     path('login/', RedirectView.as_view(url='/accounts/login/', permanent=True)),
     path('register/', RedirectView.as_view(url='/accounts/register/', permanent=True)),
     path('accounts/register/', register_view, name='register'),
+    path('accounts/login/', RateLimitedLoginView.as_view(), name='login'),
     path('accounts/', include('django.contrib.auth.urls')),
+    path('api/schema/', SpectacularAPIView.as_view(), name='api-schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='api-schema'), name='api-docs'),
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='api-schema'), name='api-redoc'),
     path('api/auth/', include(('accounts.urls', 'accounts'), namespace='api')),
     path('expenses/', include('expenses.ui_urls')),
     path('income/', include('income.ui_urls')),

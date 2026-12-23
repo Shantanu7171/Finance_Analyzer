@@ -118,7 +118,7 @@
                     <h6 class="text-secondary small fw-semibold text-uppercase tracking-wider mb-1">SAVINGS RATE</h6>
                     <h2 class="fw-bold text-white mb-2">{{ data.savings_rate|floatformat:2 }}%</h2>
                     <div class="progress" style="height: 6px; background: rgba(255,255,255,0.1);">
-                        <div class="progress-bar bg-info" role="progressbar" style="width: {{ data.savings_rate }}%;"></div>
+                        <div class="progress-bar bg-info" role="progressbar" style="width: {{ data.savings_rate_clamped }}%;"></div>
                     </div>
                 </div>
             </div>
@@ -404,6 +404,10 @@
                         </div>
                     </div>
                 </div>
+                {% empty %}
+                <div class="col-12 text-center py-3 text-secondary small">
+                    No budgets configured yet. Click "Manage Budgets" to set category limits.
+                </div>
                 {% endfor %}
             </div>
         </div>
@@ -424,7 +428,7 @@
     ];
 
     {% for item in data.expense_breakdown %}
-        categories.push("{{ item.category|title }}");
+        categories.push("{{ item.category|title|escapejs }}");
         totals.push(parseFloat("{{ item.total }}") || 0);
     {% endfor %}
 
@@ -444,12 +448,30 @@
             const pct = totalExpense > 0 ? ((amt / totalExpense) * 100).toFixed(1) : '0.0';
             const pill = document.createElement('div');
             pill.className = 'd-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-dark border border-secondary border-opacity-50 small';
-            pill.innerHTML = `
-                <span style="width: 10px; height: 10px; border-radius: 50%; background-color: ${color}; display: inline-block;"></span>
-                <span class="text-white fw-semibold">${cat}:</span>
-                <span class="text-light">₹${amt.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                <span class="badge bg-secondary bg-opacity-50 text-light rounded-pill">${pct}%</span>
-            `;
+
+            const dot = document.createElement('span');
+            dot.style.width = '10px';
+            dot.style.height = '10px';
+            dot.style.borderRadius = '50%';
+            dot.style.backgroundColor = color;
+            dot.style.display = 'inline-block';
+
+            const label = document.createElement('span');
+            label.className = 'text-white fw-semibold';
+            label.textContent = cat + ':';
+
+            const value = document.createElement('span');
+            value.className = 'text-light';
+            value.textContent = `₹${amt.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+
+            const badge = document.createElement('span');
+            badge.className = 'badge bg-secondary bg-opacity-50 text-light rounded-pill';
+            badge.textContent = `${pct}%`;
+
+            pill.appendChild(dot);
+            pill.appendChild(label);
+            pill.appendChild(value);
+            pill.appendChild(badge);
             container.appendChild(pill);
         });
     }

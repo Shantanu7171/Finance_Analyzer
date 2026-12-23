@@ -1,21 +1,33 @@
-from .base import *
+from django.core.exceptions import ImproperlyConfigured
+import dj_database_url
 import environ
 import os
-import dj_database_url
+
+from .base import *
 
 env = environ.Env()
 environ.Env.read_env(env_file=BASE_DIR / '.env')
 
 DEBUG = env.bool('DEBUG', default=False)
 
-# Production allowed hosts (allows .onrender.com by default)
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*', '.onrender.com', 'localhost', '127.0.0.1'])
+SECRET_KEY = env('SECRET_KEY', default='').strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY environment variable must be set in production.')
+
+# Production allowed hosts (explicit list; wildcards are disallowed)
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in env.list('ALLOWED_HOSTS', default=['.onrender.com', 'localhost', '127.0.0.1'])
+    if host.strip()
+]
+if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+    raise ImproperlyConfigured('ALLOWED_HOSTS must list explicit hosts and cannot contain "*" in production.')
 
 # Database configuration using dj-database-url
 db_config = dj_database_url.config(
     default=os.environ.get('DATABASE_URL'),
     conn_max_age=600,
-    conn_health_checks=True
+    conn_health_checks=True,
 )
 
 if db_config:
@@ -29,6 +41,5 @@ CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=True)
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# CSRF and CORS trusted origins for Render
+# CSRF trusted origins for Render
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=['https://*.onrender.com'])
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])

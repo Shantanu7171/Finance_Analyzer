@@ -1,7 +1,9 @@
-from decimal import Decimal
-import datetime
-import re
 from collections import defaultdict
+import datetime
+from decimal import Decimal
+import re
+
+from bank.services.categorizer import compile_keyword_pattern
 from expenses.models import Expense
 
 KNOWN_SERVICES = {
@@ -19,7 +21,7 @@ KNOWN_SERVICES = {
     'jio': 'Jio Recharge',
     'airtel': 'Airtel Bill / Recharge',
     'vodafone': 'Vodafone Idea',
-    'vi ': 'Vodafone Idea',
+    'vi': 'Vodafone Idea',
     'bsnl': 'BSNL',
     'tata play': 'Tata Play DTH',
     'dish tv': 'Dish TV',
@@ -34,6 +36,23 @@ KNOWN_SERVICES = {
     'linkedin': 'LinkedIn Premium',
 }
 
+_KNOWN_SERVICE_PATTERNS = [
+    (keyword, display_name, compile_keyword_pattern((keyword,)))
+    for keyword, display_name in sorted(KNOWN_SERVICES.items(), key=lambda item: len(item[0]), reverse=True)
+]
+
+
+def _parse_month(month):
+    if not month or month == 'all':
+        return None
+    parts = str(month).strip().split('-')
+    if len(parts) != 2:
+        raise ValueError("Invalid month format. Use YYYY-MM or 'all'.")
+    year = int(parts[0])
+    m_num = int(parts[1])
+    datetime.date(year, m_num, 1)
+    return (year, m_num)
+
 
 class SubscriptionService:
     @staticmethod
@@ -42,12 +61,10 @@ class SubscriptionService:
         d = re.sub(r'^(?:upi[\s/-]|by[\s/-]|to[\s/-]|txn[\s/-]|transfer[\s/-])+', '', d).strip()
         d = re.sub(r'@[a-z0-9_-]+', '', d).strip()
 
-        # Check known services first
-        for kw, display_name in KNOWN_SERVICES.items():
-            if kw in d:
+        for _, display_name, pattern in _KNOWN_SERVICE_PATTERNS:
+            if pattern.search(d):
                 return display_name
 
-        # Clean non-alphanumeric chars but keep spaces
         cleaned = re.sub(r'[^a-z0-9\s]', '', d)
         cleaned = ' '.join(cleaned.split())
         return cleaned.title() if cleaned else (description or 'Recurring Expense').title()
@@ -55,19 +72,21 @@ class SubscriptionService:
     @staticmethod
     def detect_subscriptions(user, month=None):
         """
-        Detects subscriptions with standard financial rules:
-        - Known services (Netflix, Spotify, Prime, Hotstar, etc.) matched by keywords
-        - Same merchant paid:
-          a) in at least 3 distinct calendar months
-          b) amounts within +-5% of mean
-          c) periodic interval (monthly ~28-32 days, weekly ~7 days, yearly ~365 days)
-        - Discards random 1-off transactions (Swiggy, Zomato, retail shopping).
+        Detect recurring subscriptions across the user's expense history using whole-word
+        keyword matching for known services and a 3-month cadence/variance rule otherwise.
+        When `month` ('YYYY-MM') is provided, returns only subscriptions active in that month.
         """
-        all_expenses = list(Expense.objects.filter(user=user).order_by('date'))
+        target_ym = None
+        if month and month != 'all':
+            try:
+                target_ym = _parse_month(month)
+            except (ValueError, TypeError):
+                target_ym = None
+
+        all_expenses = list(Expense.objects.filter(user=user).order_by('date', 'id'))
         if not all_expenses:
             return {'subscriptions': [], 'total_monthly_cost': Decimal('0.00')}
 
-        # Group expenses by normalized merchant name
         groups = defaultdict(list)
         for exp in all_expenses:
             merchant = SubscriptionService.normalize_merchant(exp.description)
@@ -77,29 +96,26 @@ class SubscriptionService:
 
         for merchant, exps in groups.items():
             exps.sort(key=lambda x: x.date)
+            dates = [x.date for x in exps]
+            distinct_months = {(d.year, d.month) for d in dates}
+
+            if target_ym and target_ym not in distinct_months:
+                continue
+
             count = len(exps)
             amounts = [x.amount for x in exps]
             mean_amt = sum(amounts) / Decimal(str(count))
-            dates = [x.date for x in exps]
-            distinct_months = {(d.year, d.month) for d in dates}
             last_exp = exps[-1]
             last_date = last_exp.date
 
-            # Check if known subscription service
-            is_known = False
-            for kw in KNOWN_SERVICES.keys():
-                if kw in merchant.lower() or any(kw in e.description.lower() for e in exps):
-                    is_known = True
-                    break
+            is_known = any(
+                pattern.search(merchant) or any(pattern.search(e.description or '') for e in exps)
+                for _, _, pattern in _KNOWN_SERVICE_PATTERNS
+            )
 
-            # Calculate intervals
-            intervals = []
-            for i in range(1, count):
-                gap = (dates[i] - dates[i-1]).days
-                intervals.append(gap)
+            intervals = [(dates[i] - dates[i - 1]).days for i in range(1, count)]
             avg_gap = (sum(intervals) / len(intervals)) if intervals else 30
 
-            # Determine billing cycle
             if 5 <= avg_gap <= 9:
                 cycle = 'Weekly'
                 cycle_days = 7
@@ -115,19 +131,13 @@ class SubscriptionService:
 
             is_sub = False
             if is_known:
-                # Known service: even 1 or 2 occurrences qualify
                 is_sub = True
-            else:
-                # Standard Rule for general recurring payments:
-                # 1. At least 3 distinct calendar months
-                # 2. Amounts within +-5% tolerance
-                # 3. Periodic interval (monthly 25-35 days, weekly 5-9 days, or yearly)
-                if len(distinct_months) >= 3:
-                    tolerance = Decimal('0.05') * mean_amt
-                    within_tolerance = sum(1 for a in amounts if abs(a - mean_amt) <= tolerance)
-                    if (within_tolerance / count) >= 0.75:
-                        if (22 <= avg_gap <= 38) or (5 <= avg_gap <= 9) or (340 <= avg_gap <= 380):
-                            is_sub = True
+            elif len(distinct_months) >= 3:
+                tolerance = Decimal('0.05') * mean_amt
+                within_tolerance = sum(1 for a in amounts if abs(a - mean_amt) <= tolerance)
+                if (within_tolerance / count) >= 0.75:
+                    if (22 <= avg_gap <= 38) or (5 <= avg_gap <= 9) or (340 <= avg_gap <= 380):
+                        is_sub = True
 
             if is_sub:
                 next_date = last_date + datetime.timedelta(days=cycle_days)
@@ -142,14 +152,16 @@ class SubscriptionService:
                     'next_expected_date': next_date,
                     'occurrences': count,
                     'category': last_exp.category,
-                    'raw_description': getattr(last_exp, 'raw_description', '') or last_exp.description
+                    'raw_description': getattr(last_exp, 'raw_description', '') or last_exp.description,
                 })
 
-        # Sort subscriptions by monthly cost descending
         subscriptions.sort(key=lambda x: x['monthly_amount'], reverse=True)
-        total_monthly_cost = sum(s['monthly_amount'] for s in subscriptions)
+        total_monthly_cost = round(
+            sum((s['monthly_amount'] for s in subscriptions), Decimal('0.00')),
+            2,
+        )
 
         return {
             'subscriptions': subscriptions,
-            'total_monthly_cost': total_monthly_cost
+            'total_monthly_cost': total_monthly_cost,
         }

@@ -1,0 +1,15 @@
+.git
+.github
+__pycache__
+*.py[cod]
+*.log
+.env
+venv
+.venv
+db.sqlite3
+staticfiles
+media
+.vscode
+.idea
+*.md
+!README.md

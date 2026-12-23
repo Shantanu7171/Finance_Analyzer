@@ -132,3 +132,50 @@ class AnalyticsDashboardTests(TestCase):
         self.assertEqual(float(json_data['total_income']), 50000.0)
         self.assertEqual(float(json_data['total_expenses']), 6500.0)
         self.assertEqual(float(json_data['savings']), 43500.0)
+
+    def test_dashboard_api_rejects_invalid_month(self):
+        response = self.client.get('/api/analytics/dashboard/?month=2026-13')
+        self.assertEqual(response.status_code, 400)
+
+    def test_transactions_sorted_by_numeric_id_not_string_id(self):
+        # Create 10+ expenses on same day so IDs cross 9 -> 10 boundary
+        created_ids = []
+        for i in range(12):
+            exp = Expense.objects.create(
+                user=self.user,
+                amount=Decimal('10.00'),
+                category='food',
+                description=f'Order {i}',
+                date=datetime.date(2026, 12, 1),
+            )
+            created_ids.append(exp.id)
+        data = AnalyticsService.get_dashboard_data(self.user, month='2026-12')
+        returned_ids = [t['raw_id'] for t in data['transactions']]
+        self.assertEqual(returned_ids, sorted(created_ids, reverse=True))
+
+    def test_savings_rate_progress_clamped_on_deficit(self):
+        Expense.objects.create(
+            user=self.user,
+            amount=Decimal('90000.00'),
+            category='bills',
+            description='Big Bill',
+            date=datetime.date(2026, 10, 15),
+        )
+        data = AnalyticsService.get_dashboard_data(self.user, month='2026-10')
+        self.assertLess(data['savings_rate'], Decimal('0.00'))
+        self.assertEqual(data['savings_rate_clamped'], Decimal('0.00'))
+
+    def test_dashboard_api_isolates_user_data(self):
+        other_user = User.objects.create_user(
+            email='other@example.com',
+            password='Ym8@pK4$qW3!zN7',
+            name='Other User',
+        )
+        other_client = Client()
+        other_client.force_login(other_user)
+        res = other_client.get('/api/analytics/dashboard/')
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(float(body['total_income']), 0.0)
+        self.assertEqual(float(body['total_expenses']), 0.0)
+        self.assertEqual(body['transactions'], [])

@@ -93,7 +93,7 @@
                 <ul class="text-secondary small mb-0 ps-3">
                     <li class="mb-1"><b>Auto Detection:</b> Automatically handles any bank format, multi-row metadata, and single or dual amount columns (Debit & Credit).</li>
                     <li class="mb-1"><b>Password Protection:</b> Encrypted PDFs (such as your SBI, HDFC, ICICI, Axis statements) are safely decrypted directly in memory without storing your password.</li>
-                    <li><b>Auto Categorization:</b> Transactions are intelligently sorted into Food, Transport, Bills, Entertainment, and Shopping.</li>
+                    <li><b>Auto Categorization:</b> Transactions are intelligently sorted into Food, Transport, Bills, Entertainment, Shopping, and Other.</li>
                 </ul>
             </div>
         </div>
@@ -189,14 +189,31 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('toggleModalEye').classList.toggle('bi-eye-slash');
     });
 
+    function updateFileDisplay(file) {
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        fileNameDisplay.textContent = '';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'text-success';
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-file-earmark-check-fill me-1';
+        nameSpan.appendChild(icon);
+        nameSpan.appendChild(document.createTextNode(file.name));
+
+        const sizeSpan = document.createElement('span');
+        sizeSpan.className = 'text-secondary';
+        sizeSpan.textContent = ` (${sizeMB} MB)`;
+
+        fileNameDisplay.appendChild(nameSpan);
+        fileNameDisplay.appendChild(sizeSpan);
+    }
+
     // Dropzone interaction
     dropzone.addEventListener('click', () => fileInput.click());
 
     fileInput.addEventListener('change', function () {
         if (this.files && this.files[0]) {
-            const file = this.files[0];
-            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-            fileNameDisplay.innerHTML = `<span class="text-success"><i class="bi bi-file-earmark-check-fill me-1"></i>${file.name}</span> <span class="text-secondary">(${sizeMB} MB)</span>`;
+            updateFileDisplay(this.files[0]);
             dropzone.style.borderColor = '#6366f1';
         }
     });
@@ -220,20 +237,54 @@ document.addEventListener('DOMContentLoaded', function () {
     dropzone.addEventListener('drop', (e) => {
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
             fileInput.files = e.dataTransfer.files;
-            const file = e.dataTransfer.files[0];
-            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-            fileNameDisplay.innerHTML = `<span class="text-success"><i class="bi bi-file-earmark-check-fill me-1"></i>${file.name}</span> <span class="text-secondary">(${sizeMB} MB)</span>`;
+            updateFileDisplay(e.dataTransfer.files[0]);
         }
     });
 
-    // Helper: Show Alert
-    function showAlert(type, message) {
-        alertContainer.innerHTML = `
-            <div class="alert alert-${type} alert-dismissible fade show text-start" role="alert">
-                ${message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        `;
+    // Helper: Safely build and display dismissible alert (prevents XSS)
+    const ALLOWED_ALERT_TYPES = new Set(['success', 'danger', 'warning', 'info']);
+
+    function buildAlertElement(type, contentNode) {
+        const safeType = ALLOWED_ALERT_TYPES.has(type) ? type : 'info';
+        const wrapper = document.createElement('div');
+        wrapper.className = `alert alert-${safeType} alert-dismissible fade show text-start`;
+        wrapper.setAttribute('role', 'alert');
+        wrapper.appendChild(contentNode);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Close');
+        wrapper.appendChild(closeBtn);
+        return wrapper;
+    }
+
+    function showAlert(type, textMessage) {
+        alertContainer.textContent = '';
+        alertContainer.appendChild(buildAlertElement(type, document.createTextNode(String(textMessage || ''))));
+    }
+
+    function showSuccessAlert(textMessage) {
+        alertContainer.textContent = '';
+        const row = document.createElement('div');
+        row.className = 'd-flex align-items-center gap-2';
+
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-check-circle-fill text-success fs-4';
+
+        const body = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = String(textMessage || 'Bank statement processed successfully.');
+        const sub = document.createElement('div');
+        sub.className = 'small text-secondary';
+        sub.textContent = 'Redirecting to Dashboard...';
+
+        body.appendChild(strong);
+        body.appendChild(sub);
+        row.appendChild(icon);
+        row.appendChild(body);
+        alertContainer.appendChild(buildAlertElement('success', row));
     }
 
     // Helper: Send Upload Request
@@ -267,15 +318,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (res.ok && res.data.status === 'success') {
                 passwordModal.hide();
-                showAlert('success', `
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-check-circle-fill text-success fs-4"></i>
-                        <div>
-                            <strong>${res.data.message}</strong>
-                            <div class="small text-secondary">Redirecting to Dashboard...</div>
-                        </div>
-                    </div>
-                `);
+                showSuccessAlert(res.data.message);
                 setTimeout(() => {
                     window.location.href = res.data.redirect_url || "{% url 'dashboard' %}";
                 }, 1200);

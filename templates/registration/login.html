@@ -11,7 +11,11 @@
                 <p class="mb-0 small opacity-75">Sign in to manage your finances</p>
             </div>
             <div class="card-body p-4">
-                {% if form.errors %}
+                {% if rate_limit_error %}
+                <div class="alert alert-warning py-2 small" role="alert">
+                    {{ rate_limit_error }}
+                </div>
+                {% elif form.errors %}
                 <div class="alert alert-danger py-2 small">
                     Invalid email or password. Please try again.
                 </div>

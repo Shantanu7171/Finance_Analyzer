@@ -1,6 +1,8 @@
-from decimal import Decimal
 import datetime
+from decimal import Decimal
+
 from django.db.models import Sum
+
 from .models import Budget, Expense
 
 
@@ -19,59 +21,57 @@ class BudgetService:
         'bills': 'bi-receipt',
         'transport': 'bi-car-front',
         'entertainment': 'bi-controller',
+        'other': 'bi-three-dots',
     }
 
     @classmethod
     def ensure_default_budgets(cls, user):
-        """Creates starter realistic budgets if user has none configured."""
+        """Explicit helper to seed starter budgets for a user if desired (never called during GET reads)."""
         if not Budget.objects.filter(user=user).exists():
             for cat, limit in cls.DEFAULT_STARTER_BUDGETS:
                 Budget.objects.get_or_create(
                     user=user,
                     category=cat,
-                    defaults={'monthly_limit': limit}
+                    defaults={'monthly_limit': limit},
                 )
 
     @classmethod
     def get_budget_analysis(cls, user, month=None):
         """
-        Analyzes user's monthly spending vs budget limits.
-        Detects overspending, calculates remaining safe-to-spend amounts,
-        progress percentages, and warning/critical alert statuses.
+        Read-only budget analysis comparing budget limits against spending.
+        Uses a single GROUP BY query instead of one aggregate query per budget category.
         """
-        cls.ensure_default_budgets(user)
-
-        # Determine target month filtering
         year = None
         m_num = None
-        month_label = "Current Month"
+        month_label = "All Time"
 
         if month and month != 'all':
             try:
-                parts = month.split('-')
+                parts = str(month).split('-')
+                if len(parts) != 2:
+                    raise ValueError('Invalid month format')
                 year = int(parts[0])
                 m_num = int(parts[1])
                 d_obj = datetime.date(year, m_num, 1)
                 month_label = d_obj.strftime('%B %Y')
-            except Exception:
+            except (ValueError, TypeError):
                 year = None
                 m_num = None
-        else:
-            # Fallback to latest transaction month or current calendar month
-            latest_exp = Expense.objects.filter(user=user).order_by('-date').first()
-            if latest_exp and latest_exp.date:
-                year = latest_exp.date.year
-                m_num = latest_exp.date.month
-                month_label = latest_exp.date.strftime('%B %Y')
-            else:
-                now = datetime.date.today()
-                year = now.year
-                m_num = now.month
-                month_label = now.strftime('%B %Y')
+                month_label = "All Time"
 
-        budgets = Budget.objects.filter(user=user)
+        budgets = list(Budget.objects.filter(user=user).order_by('category', 'id'))
+
+        exp_qs = Expense.objects.filter(user=user)
+        if year and m_num:
+            exp_qs = exp_qs.filter(date__year=year, date__month=m_num)
+
+        # Single GROUP BY query to eliminate N+1 budget aggregation queries
+        spent_by_category = {
+            row['category']: round(Decimal(str(row['total'] or '0.00')), 2)
+            for row in exp_qs.values('category').annotate(total=Sum('amount'))
+        }
+
         items = []
-
         total_budget = Decimal('0.00')
         total_spent = Decimal('0.00')
         total_overspent = Decimal('0.00')
@@ -80,12 +80,7 @@ class BudgetService:
             limit = round(Decimal(str(b.monthly_limit)), 2)
             total_budget += limit
 
-            exp_qs = Expense.objects.filter(user=user, category=b.category)
-            if year and m_num:
-                exp_qs = exp_qs.filter(date__year=year, date__month=m_num)
-
-            agg = exp_qs.aggregate(total=Sum('amount'))
-            spent = round(Decimal(str(agg['total'] or '0.00')), 2)
+            spent = spent_by_category.get(b.category, Decimal('0.00'))
             total_spent += spent
 
             remaining = max(limit - spent, Decimal('0.00'))
@@ -130,12 +125,15 @@ class BudgetService:
                 'badge_text': badge_text,
             })
 
-        # Sort items: Over-budget first, then Warning, then Safe
         status_priority = {'over': 0, 'warning': 1, 'safe': 2}
         items.sort(key=lambda x: (status_priority.get(x['status'], 3), -x['percentage']))
 
         total_remaining = max(total_budget - total_spent, Decimal('0.00'))
-        overall_percentage = round((total_spent / total_budget) * Decimal('100.00'), 1) if total_budget > Decimal('0.00') else Decimal('0.0')
+        overall_percentage = (
+            round((total_spent / total_budget) * Decimal('100.00'), 1)
+            if total_budget > Decimal('0.00')
+            else Decimal('0.0')
+        )
         overall_progress_pct = min(float(overall_percentage), 100.0)
 
         over_categories = [it for it in items if it['is_over']]
@@ -144,19 +142,31 @@ class BudgetService:
 
         over_count = len(over_categories)
         warning_count = len(warning_categories)
+        has_overbudget = over_count > 0
 
-        if over_count > 0:
+        if has_overbudget:
             names_str = ', '.join(it['category_name'] for it in over_categories)
-            alert_message = f"Over-Budget Alert: You have exceeded your monthly limit in {names_str} by ₹{total_overspent:,.2f} ({over_categories[0]['percentage']}% used)! Review expenses to protect your savings."
+            alert_message = (
+                f"Over-Budget Alert: You have exceeded your limit in {names_str} "
+                f"by ₹{total_overspent:,.2f} ({overall_percentage}% of total budget used)! "
+                f"Review expenses to protect your savings."
+            )
             overall_status = 'over'
             overall_color = 'danger'
         elif warning_count > 0:
             names_str = ', '.join(it['category_name'] for it in warning_categories)
-            alert_message = f"Budget Caution: {names_str} is nearing the 80% monthly limit. Keep an eye on non-essential spending."
+            alert_message = (
+                f"Budget Caution: {names_str} is nearing the 80% limit. "
+                f"Keep an eye on non-essential spending."
+            )
             overall_status = 'warning'
             overall_color = 'warning'
+        elif not items:
+            alert_message = "No budgets configured yet. Set category limits to track spending health."
+            overall_status = 'safe'
+            overall_color = 'success'
         else:
-            alert_message = "All Spending on Track: Your expenses are well within monthly budget limits."
+            alert_message = "All Spending on Track: Your expenses are well within budget limits."
             overall_status = 'safe'
             overall_color = 'success'
 
@@ -171,7 +181,8 @@ class BudgetService:
             'over_count': over_count,
             'warning_count': warning_count,
             'safe_count': len(safe_categories),
-            'has_alerts': over_count > 0 or warning_count > 0,
+            'has_overbudget': has_overbudget,
+            'has_alerts': has_overbudget or warning_count > 0,
             'alert_message': alert_message,
             'overall_status': overall_status,
             'overall_color': overall_color,

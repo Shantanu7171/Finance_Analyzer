@@ -15,7 +15,7 @@ env = environ.Env()
 environ.Env.read_env(env_file=BASE_DIR / '.env')
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-o-!o&kh377nsx!fxlt9sao546^35ef)dkeha@tun3u52h=!(l0')
+SECRET_KEY = env('SECRET_KEY', default=None)
 
 # Application definition
 INSTALLED_APPS = [
@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     'accounts',
     'expenses',
     'income',
@@ -102,6 +103,25 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Upload & Rate-Limit Security Defaults
+MAX_UPLOAD_SIZE_BYTES = env.int('MAX_UPLOAD_SIZE_MB', default=25) * 1024 * 1024
+NUM_PROXIES = env.int('NUM_PROXIES', default=0)
+UI_LOGIN_RATE_LIMIT = (
+    env.int('UI_LOGIN_LIMIT', default=5),
+    env.int('UI_LOGIN_WINDOW_SECONDS', default=60),
+)
+UI_UPLOAD_RATE_LIMIT = (
+    env.int('UI_UPLOAD_LIMIT', default=10),
+    env.int('UI_UPLOAD_WINDOW_SECONDS', default=60),
+)
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'finance-ai-default-cache',
+    }
+}
+
 # Django Rest Framework Settings
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
@@ -112,6 +132,77 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'finance_ai.pagination.StandardResultsSetPagination',
+    'PAGE_SIZE': 20,
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'login': env('THROTTLE_LOGIN_RATE', default='5/min'),
+        'upload': env('THROTTLE_UPLOAD_RATE', default='10/min'),
+    },
+    'NUM_PROXIES': NUM_PROXIES,
+}
+
+# OpenAPI / Swagger Documentation Settings
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Finance Analyzer API',
+    'DESCRIPTION': (
+        'REST API for personal finance tracking, bank statement ingestion (PDF/Excel/CSV), '
+        'budget health monitoring, recurring subscription detection, and monthly reports.'
+    ),
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
+
+# Structured Logging
+LOG_LEVEL = env('DJANGO_LOG_LEVEL', default='INFO')
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': env('DJANGO_FRAMEWORK_LOG_LEVEL', default='WARNING'),
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        'bank': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'analytics': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'reports': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+    },
 }
 
 # Custom User Model
